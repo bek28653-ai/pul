@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Pul yig'ish</title>
+<meta name="claude:search" content="Savings tracker in Uzbek. Set a goal in so'm, add each deposit, and watch a progress bar fill from 0% to 100%. Shows recent deposits with undo and reset. Works as a Telegram Mini App or a normal web page.">
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#ffffff);
+  --text:var(--tg-theme-text-color,#111111);
+  --hint:var(--tg-theme-hint-color,#8a8a8e);
+  --btn:var(--tg-theme-button-color,#2481cc);
+  --btntext:var(--tg-theme-button-text-color,#ffffff);
+  --card:var(--tg-theme-secondary-bg-color,#f1f3f5);
+  --ok:#2e9e5b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
+.pct{font-size:44px;font-weight:700;line-height:1}
+.sub{color:var(--hint);font-size:14px;margin-top:6px}
+.bar{height:16px;background:var(--bg);border-radius:10px;overflow:hidden;margin:14px 0 10px}
+.fill{height:100%;width:0;background:var(--btn);border-radius:10px;transition:width .5s ease}
+.fill.done{background:var(--ok)}
+.row{display:flex;justify-content:space-between;font-size:15px;padding:3px 0}
+.row span:first-child{color:var(--hint)}
+label{display:block;font-size:13px;color:var(--hint);margin-bottom:6px}
+.inline{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--hint);background:var(--bg);color:var(--text);font-size:16px}
+button{padding:12px 16px;border:0;border-radius:12px;background:var(--btn);color:var(--btntext);font-size:16px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--btn);padding:8px 4px;font-size:14px;font-weight:500}
+button.danger{color:#d33}
+.hist-item{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+.hist-item:last-child{border-bottom:0}
+.hist-item span:last-child{color:var(--hint)}
+.msg{text-align:center;color:var(--hint);font-size:14px;margin-top:8px;min-height:18px}
+.msg.err{color:#d33}
+.actions{display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💰 Pul yig'ish</h1>
+
+  <div class="card" id="progressCard">
+    <div class="pct" id="pct">0%</div>
+    <div class="sub" id="sub">Avval maqsad qo'ying</div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="row"><span>Yig'ilgan</span><span id="saved">0 so'm</span></div>
+    <div class="row"><span>Maqsad</span><span id="goal">0 so'm</span></div>
+    <div class="row"><span>Qolgan</span><span id="left">0 so'm</span></div>
+  </div>
+
+  <div class="card">
+    <label for="goalInput">Maqsad summasi (so'm)</label>
+    <div class="inline">
+      <input id="goalInput" type="text" inputmode="numeric" placeholder="Masalan: 15 000 000">
+      <button id="goalBtn">Saqlash</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="addInput">Qo'shiladigan summa (so'm)</label>
+    <div class="inline">
+      <input id="addInput" type="text" inputmode="numeric" placeholder="Masalan: 200 000">
+      <button id="addBtn">Qo'shish</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Oxirgi qo'shilganlar</label>
+    <div id="history"></div>
+    <div class="actions">
+      <button class="ghost" id="undoBtn">↩️ Oxirgisini bekor qilish</button>
+      <button class="ghost danger" id="resetBtn">Nolga tushirish</button>
+    </div>
+  </div>
+
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+(function(){
+  var KEY = "pul_yigish_v1";
+  var MAX_HISTORY = 30;
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var inTelegram = !!(tg && tg.initData);
+  var state = { goal: 0, saved: 0, history: [] };
+  var canSave = true;
+
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function fmt(n){
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+  }
+  function parseAmount(text){
+    var v = parseFloat(String(text).replace(/[\s,]/g, ""));
+    return (isFinite(v) && v > 0) ? v : null;
+  }
+  function message(text, isErr){
+    var m = $("msg");
+    m.textContent = text || "";
+    m.className = "msg" + (isErr ? " err" : "");
+  }
+
+  function serialize(){
+    var s = { goal: state.goal, saved: state.saved, history: state.history.slice(-MAX_HISTORY) };
+    var json = JSON.stringify(s);
+    while (json.length > 3800 && s.history.length > 1) {
+      s.history.shift();
+      json = JSON.stringify(s);
+    }
+    return json;
+  }
+
+  function loadState(cb){
+    if (inTelegram && tg.CloudStorage) {
+      tg.CloudStorage.getItem(KEY, function(err, val){
+        if (err) { canSave = false; cb(null, true); return; }
+        if (!val) { cb(null, false); return; }
+        try { cb(JSON.parse(val), false); } catch (e) { cb(null, false); }
+      });
+    } else {
+      try {
+        var v = localStorage.getItem(KEY);
+        cb(v ? JSON.parse(v) : null, false);
+      } catch (e) { cb(null, false); }
+    }
+  }
+
+  function saveState(){
+    if (!canSave) { message("Saqlab bo'lmadi: ma'lumot o'qilmagan edi. Sahifani qayta oching.", true); return; }
+    var json = serialize();
+    if (inTelegram && tg.CloudStorage) {
+      tg.CloudStorage.setItem(KEY, json, function(err){
+        if (err) message("Saqlashda xato chiqdi. Qayta urinib ko'ring.", true);
+      });
+    } else {
+      try { localStorage.setItem(KEY, json); } catch (e) {}
+    }
+  }
+
+  function render(){
+    var goal = state.goal, saved = state.saved;
+    var pct = goal > 0 ? Math.min(saved / goal * 100, 100) : 0;
+    $("pct").textContent = (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
+    $("fill").style.width = pct + "%";
+    $("fill").className = "fill" + (goal > 0 && saved >= goal ? " done" : "");
+    $("saved").textContent = fmt(saved);
+    $("goal").textContent = fmt(goal);
+    $("left").textContent = fmt(Math.max(goal - saved, 0));
+    if (goal <= 0) $("sub").textContent = "Avval maqsad qo'ying";
+    else if (saved >= goal) $("sub").textContent = "🎉 Maqsadga yetdingiz!";
+    else $("sub").textContent = "Maqsadga qadam-baqadam yaqinlashyapsiz";
+
+    var h = $("history");
+    h.textContent = "";
+    var items = state.history.slice(-5).reverse();
+    if (!items.length) {
+      var empty = document.createElement("div");
+      empty.className = "sub";
+      empty.textContent = "Hali hech narsa qo'shilmagan";
+      h.appendChild(empty);
+    }
+    items.forEach(function(it){
+      var row = document.createElement("div");
+      row.className = "hist-item";
+      var a = document.createElement("span");
+      a.textContent = "+" + fmt(it.a);
+      var d = document.createElement("span");
+      d.textContent = it.d;
+      row.appendChild(a);
+      row.appendChild(d);
+      h.appendChild(row);
+    });
+  }
+
+  function today(){
+    var d = new Date();
+    var dd = String(d.getDate()).padStart(2, "0");
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    return dd + "." + mm + "." + d.getFullYear();
+  }
+
+  function haptic(){
+    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+  }
+
+  $("goalBtn").onclick = function(){
+    var v = parseAmount($("goalInput").value);
+    if (!v) { message("Maqsad summasini to'g'ri yozing.", true); return; }
+    state.goal = v;
+    $("goalInput").value = "";
+    message("Maqsad saqlandi.");
+    saveState(); render();
+  };
+
+  $("addBtn").onclick = function(){
+    if (state.goal <= 0) { message("Avval maqsad qo'ying.", true); return; }
+    var v = parseAmount($("addInput").value);
+    if (!v) { message("Summani to'g'ri yozing.", true); return; }
+    state.saved += v;
+    state.history.push({ a: v, d: today() });
+    $("addInput").value = "";
+    message("+" + fmt(v) + " qo'shildi.");
+    haptic();
+    saveState(); render();
+  };
+
+  $("undoBtn").onclick = function(){
+    if (!state.history.length) { message("Bekor qilinadigan narsa yo'q.", true); return; }
+    var last = state.history.pop();
+    state.saved = Math.max(state.saved - last.a, 0);
+    message("-" + fmt(last.a) + " bekor qilindi.");
+    saveState(); render();
+  };
+
+  $("resetBtn").onclick = function(){
+    var doReset = function(){
+      state = { goal: 0, saved: 0, history: [] };
+      message("Hammasi nolga tushirildi.");
+      saveState(); render();
+    };
+    if (tg && tg.showConfirm && inTelegram) {
+      tg.showConfirm("Hammasini nolga tushirasizmi?", function(ok){ if (ok) doReset(); });
+    } else {
+      doReset();
+    }
+  };
+
+  loadState(function(data, failed){
+    if (failed) message("Ma'lumotni o'qib bo'lmadi. Sahifani qayta oching.", true);
+    if (data && typeof data.goal === "number") {
+      state = {
+        goal: data.goal || 0,
+        saved: data.saved || 0,
+        history: Array.isArray(data.history) ? data.history : []
+      };
+    }
+    render();
+  });
+})();
+</script>
+</body>
+</html>
