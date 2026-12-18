@@ -4,249 +4,334 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pul yig'ish</title>
-<meta name="claude:search" content="Savings tracker in Uzbek. Set a goal in so'm, add each deposit, and watch a progress bar fill from 0% to 100%. Shows recent deposits with undo and reset. Works as a Telegram Mini App or a normal web page.">
-
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{
-  --bg:var(--tg-theme-bg-color,#ffffff);
-  --text:var(--tg-theme-text-color,#111111);
-  --hint:var(--tg-theme-hint-color,#8a8a8e);
-  --btn:var(--tg-theme-button-color,#2481cc);
-  --btntext:var(--tg-theme-button-text-color,#ffffff);
-  --card:var(--tg-theme-secondary-bg-color,#f1f3f5);
-  --ok:#2e9e5b;
-}
+:root{--a:#7c5cff;--b:#00d4ff;--ok:#00e08a;--tx:#fff;--hint:#8d93b5;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.09);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-.wrap{max-width:480px;margin:0 auto;padding:16px 16px 40px}
-h1{font-size:20px;margin:4px 0 14px}
-.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
-.pct{font-size:44px;font-weight:700;line-height:1}
-.sub{color:var(--hint);font-size:14px;margin-top:6px}
-.bar{height:16px;background:var(--bg);border-radius:10px;overflow:hidden;margin:14px 0 10px}
-.fill{height:100%;width:0;background:var(--btn);border-radius:10px;transition:width .5s ease}
-.fill.done{background:var(--ok)}
-.row{display:flex;justify-content:space-between;font-size:15px;padding:3px 0}
-.row span:first-child{color:var(--hint)}
-label{display:block;font-size:13px;color:var(--hint);margin-bottom:6px}
-.inline{display:flex;gap:8px}
-input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--hint);background:var(--bg);color:var(--text);font-size:16px}
-button{padding:12px 16px;border:0;border-radius:12px;background:var(--btn);color:var(--btntext);font-size:16px;font-weight:600;cursor:pointer}
-button.ghost{background:transparent;color:var(--btn);padding:8px 4px;font-size:14px;font-weight:500}
-button.danger{color:#d33}
-.hist-item{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
-.hist-item:last-child{border-bottom:0}
-.hist-item span:last-child{color:var(--hint)}
-.msg{text-align:center;color:var(--hint);font-size:14px;margin-top:8px;min-height:18px}
-.msg.err{color:#d33}
-.actions{display:flex;justify-content:space-between}
+html,body{margin:0;color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#0b0f1e}
+body{background:radial-gradient(circle at 15% -5%,rgba(124,92,255,.45),transparent 45%),radial-gradient(circle at 100% 15%,rgba(0,212,255,.25),transparent 40%),#0b0f1e;min-height:100vh}
+.w{max-width:480px;margin:0 auto;padding:14px 14px 50px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px;backdrop-filter:blur(8px)}
+#tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}
+.chip{flex:none;padding:9px 16px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:14px;cursor:pointer}
+.chip.on{background:linear-gradient(135deg,var(--a),var(--b));border-color:transparent;font-weight:600;box-shadow:0 4px 18px rgba(124,92,255,.5)}
+.ringbox{position:relative;width:200px;height:200px;margin:6px auto 12px;filter:drop-shadow(0 0 14px rgba(124,92,255,.55))}
+svg{display:block}
+#ring{transition:stroke-dashoffset .8s ease}
+.ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pct{font-size:46px;font-weight:800;background:linear-gradient(135deg,#fff,#b9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nm{font-size:13px;color:var(--hint);max-width:120px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.st{background:rgba(255,255,255,.05);border-radius:14px;padding:10px 4px}
+.st b{display:block;font-size:14px;margin-top:3px}
+.st span,.hint,label{color:var(--hint);font-size:12px}
+.plan{margin-top:12px;padding:12px;border-radius:14px;background:rgba(124,92,255,.15);border:1px solid rgba(124,92,255,.35);font-size:14px;white-space:pre-line;line-height:1.55}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.top b{font-size:16px}
+.pb{height:12px;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden}
+.pb i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,var(--a),var(--b));transition:width .6s}
+.pb i.ok{background:linear-gradient(90deg,var(--ok),var(--b))}
+.sm{font-size:13px;color:var(--hint);margin-top:8px;line-height:1.5}
+label{display:block;margin:10px 0 5px}
+input{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--tx);font-size:16px;outline:none}
+input:focus{border-color:var(--a)}
+.btns{display:flex;gap:8px;margin-top:10px}
+button.p{flex:1;padding:13px 10px;border:0;border-radius:14px;background:rgba(255,255,255,.1);color:var(--tx);font-size:15px;font-weight:600;cursor:pointer}
+button.hot{background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 6px 20px rgba(0,212,255,.3)}
+button.g{background:none;border:0;color:var(--b);font-size:14px;padding:8px 4px;cursor:pointer}
+button.d{color:#ff6b6b}
+.act{display:flex;justify-content:space-between;flex-wrap:wrap}
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px;margin:10px 0 4px;position:relative}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--hint)}
+.bar{width:100%;background:linear-gradient(180deg,var(--b),var(--a));border-radius:6px 6px 0 0;min-height:2px;transition:height .5s}
+.bar.ok{background:linear-gradient(180deg,var(--ok),var(--b))}
+.hi{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}
+.hi:last-child{border:0}
+#msg{text-align:center;color:var(--b);font-size:14px;min-height:20px}
+#msg.err{color:#ff6b6b}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:5;align-items:flex-end;justify-content:center}
+#modal .box{background:#141a33;border:1px solid var(--line);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:18px}
+#cv{position:fixed;inset:0;pointer-events:none;z-index:9}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>💰 Pul yig'ish</h1>
-
-  <div class="card" id="progressCard">
-    <div class="pct" id="pct">0%</div>
-    <div class="sub" id="sub">Avval maqsad qo'ying</div>
-    <div class="bar"><div class="fill" id="fill"></div></div>
-    <div class="row"><span>Yig'ilgan</span><span id="saved">0 so'm</span></div>
-    <div class="row"><span>Maqsad</span><span id="goal">0 so'm</span></div>
-    <div class="row"><span>Qolgan</span><span id="left">0 so'm</span></div>
+<div class="w">
+  <div id="tabs"></div>
+  <div id="empty" class="card" style="display:none;text-align:center">
+    <div style="font-size:44px">🎯</div>
+    <p class="hint" style="font-size:14px">Hali maqsad yo'q. Birinchisini qo'ying!</p>
+    <div class="btns"><button class="p hot" id="firstBtn">+ Maqsad qo'shish</button></div>
   </div>
-
-  <div class="card">
-    <label for="goalInput">Maqsad summasi (so'm)</label>
-    <div class="inline">
-      <input id="goalInput" type="text" inputmode="numeric" placeholder="Masalan: 15 000 000">
-      <button id="goalBtn">Saqlash</button>
+  <div id="main" style="display:none">
+    <div class="card">
+      <div class="ringbox">
+        <svg width="200" height="200" viewBox="0 0 120 120">
+          <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#00d4ff"/></linearGradient><linearGradient id="gk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e08a"/><stop offset="1" stop-color="#00d4ff"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/>
+          <circle id="ring" cx="60" cy="60" r="52" fill="none" stroke="url(#gr)" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/>
+        </svg>
+        <div class="ctr"><div class="pct" id="pct">0%</div><div class="nm" id="nm"></div></div>
+      </div>
+      <div class="stats">
+        <div class="st"><span>Yig'ilgan</span><b id="sv"></b></div>
+        <div class="st"><span>Maqsad</span><b id="gl"></b></div>
+        <div class="st"><span>Qolgan</span><b id="lf"></b></div>
+      </div>
+      <div class="plan" id="plan"></div>
+    </div>
+    <div class="card">
+      <label for="addI" style="margin-top:0">Qo'shiladigan summa (so'm)</label>
+      <input id="addI" type="text" inputmode="numeric" placeholder="Masalan: 750 000">
+      <div class="btns"><button class="p hot" id="addBtn">+ Qo'shish</button></div>
+    </div>
+    <div class="card">
+      <div class="top"><b>📆 Shu hafta</b><span id="wkS" class="hint"></span></div>
+      <div class="pb"><i id="wkB"></i></div>
+      <div class="sm" id="wkT"></div>
+    </div>
+    <div class="card">
+      <div class="top"><b>💳 Karta</b><b id="cb"></b></div>
+      <input id="ci" type="text" inputmode="numeric" placeholder="Summa (so'm)">
+      <div class="btns"><button class="p" id="c1">+ Kartaga</button><button class="p" id="c2">− Kartadan</button><button class="p hot" id="c3">→ Maqsadga</button></div>
+      <div class="sm">Kartadagi pulni «→ Maqsadga» bilan o'tkazsangiz, u yig'ilganga qo'shiladi.</div>
+    </div>
+    <div class="card">
+      <div class="top"><b>📊 Haftalar</b><span class="hint" id="avg"></span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="card">
+      <div class="top"><b>🕘 Oxirgilar</b></div>
+      <div id="hist"></div>
+      <div class="act">
+        <button class="g" id="undoBtn">↩️ Bekor qilish</button>
+        <button class="g" id="editBtn">✏️ O'zgartirish</button>
+        <button class="g d" id="delBtn">🗑 O'chirish</button>
+      </div>
     </div>
   </div>
-
-  <div class="card">
-    <label for="addInput">Qo'shiladigan summa (so'm)</label>
-    <div class="inline">
-      <input id="addInput" type="text" inputmode="numeric" placeholder="Masalan: 200 000">
-      <button id="addBtn">Qo'shish</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <label>Oxirgi qo'shilganlar</label>
-    <div id="history"></div>
-    <div class="actions">
-      <button class="ghost" id="undoBtn">↩️ Oxirgisini bekor qilish</button>
-      <button class="ghost danger" id="resetBtn">Nolga tushirish</button>
-    </div>
-  </div>
-
-  <div class="msg" id="msg"></div>
+  <div id="msg"></div>
 </div>
+
+<div id="modal"><div class="box">
+  <div id="mt" style="font-size:18px;font-weight:700"></div>
+  <label for="fn">Nomi</label><input id="fn" type="text" placeholder="Masalan: Antalya">
+  <label for="fa">Maqsad summasi (so'm)</label><input id="fa" type="text" inputmode="numeric" placeholder="15 000 000">
+  <label for="fw">Haftalik reja (so'm, ixtiyoriy)</label><input id="fw" type="text" inputmode="numeric" placeholder="750 000">
+  <label for="fd">Muddat (ixtiyoriy)</label><input id="fd" type="date">
+  <div class="btns" style="margin-top:16px"><button class="p hot" id="fs">Saqlash</button><button class="p" id="fc">Bekor</button></div>
+</div></div>
+<canvas id="cv"></canvas>
 
 <script>
 (function(){
-  var KEY = "pul_yigish_v1";
-  var MAX_HISTORY = 30;
-  var tg = window.Telegram && window.Telegram.WebApp;
-  var inTelegram = !!(tg && tg.initData);
-  var state = { goal: 0, saved: 0, history: [] };
-  var canSave = true;
+var tg=window.Telegram&&Telegram.WebApp,inTg=!!(tg&&tg.initData&&tg.CloudStorage);
+if(tg){try{tg.ready();tg.expand();tg.setHeaderColor("#0b0f1e");tg.setBackgroundColor("#0b0f1e")}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+var S={ids:[],active:null,goals:{},card:0},canSave=true,editing=false;
+function p2(n){return String(n).padStart(2,"0")}
+function fmt(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ")+" so'm"}
+function amt(t){var v=parseFloat(String(t).replace(/[\s,]/g,""));return isFinite(v)&&v>0?v:null}
+function msg(t,e){var m=$("msg");m.textContent=t||"";m.className=e?"err":""}
+function parse(s){try{return s?JSON.parse(s):null}catch(e){return null}}
+function G(){return S.goals[S.active]}
+function wk0(t){var d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+function prevW(k){var a=k.split("-");var d=new Date(a[0],a[1]-1,a[2]-7);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
 
-  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+function getMany(keys,cb){
+  if(inTg){tg.CloudStorage.getItems(keys,function(e,v){cb(e,v||{})})}
+  else{var o={};keys.forEach(function(k){try{o[k]=localStorage.getItem(k)||""}catch(x){o[k]=""}});cb(null,o)}
+}
+function setKey(k,v){
+  if(!canSave){msg("Saqlab bo'lmadi. Sahifani qayta oching.",1);return}
+  if(inTg)tg.CloudStorage.setItem(k,v,function(e){if(e)msg("Saqlashda xato chiqdi.",1)});
+  else try{localStorage.setItem(k,v)}catch(e){}
+}
+function delKey(k){if(inTg)tg.CloudStorage.removeItem(k,function(){});else try{localStorage.removeItem(k)}catch(e){}}
+function saveIdx(){setKey("idx",JSON.stringify({ids:S.ids,active:S.active}))}
+function saveCard(){setKey("card",JSON.stringify({b:S.card}))}
+function saveGoal(g){
+  g.history=g.history.slice(-30);
+  var ks=Object.keys(g.w||{}).sort();while(ks.length>12){delete g.w[ks.shift()]}
+  var j=JSON.stringify(g);
+  while(j.length>3800&&g.history.length>1){g.history.shift();j=JSON.stringify(g)}
+  setKey("g_"+g.id,j);
+}
 
-  var $ = function(id){ return document.getElementById(id); };
+function plan(g){
+  if(g.saved>=g.goal)return "🎉 Maqsadga yetdingiz!";
+  var left=g.goal-g.saved,t="";
+  if(g.wk){var n=Math.ceil(left/g.wk);t+="Haftasiga "+fmt(g.wk)+" bilan ≈ "+n+" hafta qoldi\n"}
+  if(!g.dl)return t||"Haftalik reja yoki muddat qo'ying (✏️ O'zgartirish).";
+  var days=Math.ceil((new Date(g.dl+"T23:59:59")-Date.now())/864e5);
+  if(days<0)return t+"Muddat o'tdi. Yangi sana qo'ying.";
+  var weeks=Math.max(days/7,1),need=left/weeks;
+  t+="📅 "+days+" kun qoldi\nHaftasiga kerak: ≈ "+fmt(need);
+  if(g.wk)t+=g.wk>=need?"\n✅ Rejangiz yetadi":"\n⚠️ Reja yetmaydi, oshirish kerak";
+  return t;
+}
 
-  function fmt(n){
-    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
-  }
-  function parseAmount(text){
-    var v = parseFloat(String(text).replace(/[\s,]/g, ""));
-    return (isFinite(v) && v > 0) ? v : null;
-  }
-  function message(text, isErr){
-    var m = $("msg");
-    m.textContent = text || "";
-    m.className = "msg" + (isErr ? " err" : "");
-  }
-
-  function serialize(){
-    var s = { goal: state.goal, saved: state.saved, history: state.history.slice(-MAX_HISTORY) };
-    var json = JSON.stringify(s);
-    while (json.length > 3800 && s.history.length > 1) {
-      s.history.shift();
-      json = JSON.stringify(s);
-    }
-    return json;
-  }
-
-  function loadState(cb){
-    if (inTelegram && tg.CloudStorage) {
-      tg.CloudStorage.getItem(KEY, function(err, val){
-        if (err) { canSave = false; cb(null, true); return; }
-        if (!val) { cb(null, false); return; }
-        try { cb(JSON.parse(val), false); } catch (e) { cb(null, false); }
-      });
-    } else {
-      try {
-        var v = localStorage.getItem(KEY);
-        cb(v ? JSON.parse(v) : null, false);
-      } catch (e) { cb(null, false); }
-    }
-  }
-
-  function saveState(){
-    if (!canSave) { message("Saqlab bo'lmadi: ma'lumot o'qilmagan edi. Sahifani qayta oching.", true); return; }
-    var json = serialize();
-    if (inTelegram && tg.CloudStorage) {
-      tg.CloudStorage.setItem(KEY, json, function(err){
-        if (err) message("Saqlashda xato chiqdi. Qayta urinib ko'ring.", true);
-      });
-    } else {
-      try { localStorage.setItem(KEY, json); } catch (e) {}
-    }
-  }
-
-  function render(){
-    var goal = state.goal, saved = state.saved;
-    var pct = goal > 0 ? Math.min(saved / goal * 100, 100) : 0;
-    $("pct").textContent = (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
-    $("fill").style.width = pct + "%";
-    $("fill").className = "fill" + (goal > 0 && saved >= goal ? " done" : "");
-    $("saved").textContent = fmt(saved);
-    $("goal").textContent = fmt(goal);
-    $("left").textContent = fmt(Math.max(goal - saved, 0));
-    if (goal <= 0) $("sub").textContent = "Avval maqsad qo'ying";
-    else if (saved >= goal) $("sub").textContent = "🎉 Maqsadga yetdingiz!";
-    else $("sub").textContent = "Maqsadga qadam-baqadam yaqinlashyapsiz";
-
-    var h = $("history");
-    h.textContent = "";
-    var items = state.history.slice(-5).reverse();
-    if (!items.length) {
-      var empty = document.createElement("div");
-      empty.className = "sub";
-      empty.textContent = "Hali hech narsa qo'shilmagan";
-      h.appendChild(empty);
-    }
-    items.forEach(function(it){
-      var row = document.createElement("div");
-      row.className = "hist-item";
-      var a = document.createElement("span");
-      a.textContent = "+" + fmt(it.a);
-      var d = document.createElement("span");
-      d.textContent = it.d;
-      row.appendChild(a);
-      row.appendChild(d);
-      h.appendChild(row);
-    });
-  }
-
-  function today(){
-    var d = new Date();
-    var dd = String(d.getDate()).padStart(2, "0");
-    var mm = String(d.getMonth() + 1).padStart(2, "0");
-    return dd + "." + mm + "." + d.getFullYear();
-  }
-
-  function haptic(){
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
-  }
-
-  $("goalBtn").onclick = function(){
-    var v = parseAmount($("goalInput").value);
-    if (!v) { message("Maqsad summasini to'g'ri yozing.", true); return; }
-    state.goal = v;
-    $("goalInput").value = "";
-    message("Maqsad saqlandi.");
-    saveState(); render();
-  };
-
-  $("addBtn").onclick = function(){
-    if (state.goal <= 0) { message("Avval maqsad qo'ying.", true); return; }
-    var v = parseAmount($("addInput").value);
-    if (!v) { message("Summani to'g'ri yozing.", true); return; }
-    state.saved += v;
-    state.history.push({ a: v, d: today() });
-    $("addInput").value = "";
-    message("+" + fmt(v) + " qo'shildi.");
-    haptic();
-    saveState(); render();
-  };
-
-  $("undoBtn").onclick = function(){
-    if (!state.history.length) { message("Bekor qilinadigan narsa yo'q.", true); return; }
-    var last = state.history.pop();
-    state.saved = Math.max(state.saved - last.a, 0);
-    message("-" + fmt(last.a) + " bekor qilindi.");
-    saveState(); render();
-  };
-
-  $("resetBtn").onclick = function(){
-    var doReset = function(){
-      state = { goal: 0, saved: 0, history: [] };
-      message("Hammasi nolga tushirildi.");
-      saveState(); render();
-    };
-    if (tg && tg.showConfirm && inTelegram) {
-      tg.showConfirm("Hammasini nolga tushirasizmi?", function(ok){ if (ok) doReset(); });
-    } else {
-      doReset();
-    }
-  };
-
-  loadState(function(data, failed){
-    if (failed) message("Ma'lumotni o'qib bo'lmadi. Sahifani qayta oching.", true);
-    if (data && typeof data.goal === "number") {
-      state = {
-        goal: data.goal || 0,
-        saved: data.saved || 0,
-        history: Array.isArray(data.history) ? data.history : []
-      };
-    }
-    render();
+function render(){
+  var tabs=$("tabs");tabs.textContent="";
+  S.ids.forEach(function(id){
+    var b=document.createElement("button");b.className="chip"+(id===S.active?" on":"");
+    b.textContent=S.goals[id].name;
+    b.onclick=function(){S.active=id;saveIdx();render()};
+    tabs.appendChild(b);
   });
+  var a=document.createElement("button");a.className="chip";a.textContent="+ Yangi";a.onclick=function(){openForm(false)};
+  tabs.appendChild(a);
+  var g=G();
+  $("main").style.display=g?"":"none";$("empty").style.display=g?"none":"";
+  if(!g)return;
+  var pct=Math.min(g.saved/g.goal*100,100),done=g.saved>=g.goal;
+  $("pct").textContent=(pct%1===0?pct.toFixed(0):pct.toFixed(1))+"%";
+  $("nm").textContent=g.name;
+  var r=$("ring");r.style.strokeDashoffset=326.7*(1-pct/100);r.setAttribute("stroke",done?"url(#gk)":"url(#gr)");
+  $("sv").textContent=fmt(g.saved);$("gl").textContent=fmt(g.goal);$("lf").textContent=fmt(Math.max(g.goal-g.saved,0));
+  $("plan").textContent=plan(g);
+  $("cb").textContent=fmt(S.card);
+  var w=g.w||{},cur=wk0(Date.now()),cs=w[cur]||0;
+  if(g.wk){
+    var wp=Math.min(cs/g.wk*100,100);
+    $("wkB").style.width=wp+"%";$("wkB").className=cs>=g.wk?"ok":"";
+    $("wkS").textContent=fmt(cs)+" / "+fmt(g.wk);
+    var dl=7-((new Date().getDay()+6)%7),st=0,k=cur;
+    if(cs>=g.wk)st++;
+    k=prevW(cur);while(w[k]>=g.wk){st++;k=prevW(k)}
+    $("wkT").textContent=(cs>=g.wk?"✅ Shu haftaning rejasi bajarildi!":"Qolgan: "+fmt(g.wk-cs)+" • "+dl+" kun")+(st?"\n🔥 Ketma-ket "+st+" hafta":"");
+    $("wkT").style.whiteSpace="pre-line";
+  }else{
+    $("wkB").style.width="0";$("wkS").textContent=fmt(cs);
+    $("wkT").textContent="Haftalik reja qo'ying (✏️ O'zgartirish), masalan 750 000.";
+  }
+  var cols=[],mx=Math.max(g.wk||0,1),k2=cur,ks=[];
+  for(var i=0;i<8;i++){ks.unshift(k2);k2=prevW(k2)}
+  ks.forEach(function(k){var v=w[k]||0;if(v>mx)mx=v;cols.push({k:k,v:v})});
+  var ch=$("chart");ch.textContent="";
+  cols.forEach(function(c){
+    var col=document.createElement("div");col.className="col";
+    var b=document.createElement("div");b.className="bar"+(g.wk&&c.v>=g.wk?" ok":"");b.style.height=(c.v/mx*85)+"%";
+    var l=document.createElement("div");l.textContent=c.k.slice(8)+"."+c.k.slice(5,7);
+    col.appendChild(b);col.appendChild(l);ch.appendChild(col);
+  });
+  var sum=0,cn=0;ks.forEach(function(k){if(w[k]>0){sum+=w[k];cn++}});
+  $("avg").textContent=cn?"o'rtacha "+fmt(sum/cn)+"/hafta":"";
+  var h=$("hist");h.textContent="";
+  var it=g.history.slice(-5).reverse();
+  if(!it.length){var e=document.createElement("div");e.className="hint";e.textContent="Hali hech narsa qo'shilmagan";h.appendChild(e)}
+  it.forEach(function(x){
+    var row=document.createElement("div");row.className="hi";
+    var s1=document.createElement("span");s1.textContent="+"+fmt(x.a);
+    var s2=document.createElement("span");s2.className="hint";
+    var d=new Date(x.t);s2.textContent=p2(d.getDate())+"."+p2(d.getMonth()+1)+"."+d.getFullYear();
+    row.appendChild(s1);row.appendChild(s2);h.appendChild(row);
+  });
+}
+
+function haptic(){try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}}
+function confetti(){
+  var c=$("cv"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+  var cols=["#7c5cff","#00d4ff","#00e08a","#ffd54a","#ff6b9d","#fff"],P=[];
+  for(var i=0;i<150;i++)P.push({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,s:4+Math.random()*6,v:2+Math.random()*4,r:Math.random()*6,c:cols[i%6]});
+  var t0=Date.now();
+  (function f(){
+    x.clearRect(0,0,c.width,c.height);
+    P.forEach(function(p){p.y+=p.v;p.x+=Math.sin(p.r+=.08)*1.5;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.s,p.s*1.6)});
+    if(Date.now()-t0<3500)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height);
+  })();
+}
+
+function deposit(g,v,label){
+  var old=g.saved/g.goal*100,was=g.saved>=g.goal,t=Date.now(),wasW=(g.w&&g.w[wk0(t)]||0)>=(g.wk||1e18);
+  g.saved+=v;g.n=(g.n||0)+1;g.history.push({a:v,t:t});
+  g.w=g.w||{};var k=wk0(t);g.w[k]=(g.w[k]||0)+v;
+  saveGoal(g);render();haptic();
+  var nw=g.saved/g.goal*100,txt=label+" +"+fmt(v)+" qo'shildi.";
+  [25,50,75].forEach(function(p){if(old<p&&nw>=p)txt="🔥 "+p+"% — davom eting!"});
+  if(g.wk&&!wasW&&g.w[k]>=g.wk)txt="💪 Shu haftaning rejasi bajarildi!";
+  msg(txt);
+  if(!was&&g.saved>=g.goal){msg("🎉 Tabriklaymiz, maqsadga yetdingiz!");confetti()}
+}
+$("addBtn").onclick=function(){
+  var g=G();if(!g)return;
+  var v=amt($("addI").value);if(!v){msg("Summani to'g'ri yozing.",1);return}
+  $("addI").value="";deposit(g,v,"");
+};
+$("c1").onclick=function(){var v=amt($("ci").value);if(!v){msg("Summani yozing.",1);return}S.card+=v;$("ci").value="";saveCard();render();msg("Kartaga +"+fmt(v))};
+$("c2").onclick=function(){
+  var v=amt($("ci").value);if(!v){msg("Summani yozing.",1);return}
+  if(v>S.card){msg("Kartada bunchalik pul yo'q.",1);return}
+  S.card-=v;$("ci").value="";saveCard();render();msg("Kartadan -"+fmt(v));
+};
+$("c3").onclick=function(){
+  var g=G();if(!g)return;
+  var v=amt($("ci").value);if(!v){msg("Summani yozing.",1);return}
+  if(v>S.card){msg("Kartada bunchalik pul yo'q.",1);return}
+  S.card-=v;$("ci").value="";saveCard();deposit(g,v,"💳→");
+};
+$("undoBtn").onclick=function(){
+  var g=G();if(!g||!g.history.length){msg("Bekor qilinadigan narsa yo'q.",1);return}
+  var l=g.history.pop();g.saved=Math.max(g.saved-l.a,0);g.n=Math.max((g.n||1)-1,0);
+  var k=wk0(l.t);if(g.w&&g.w[k])g.w[k]=Math.max(g.w[k]-l.a,0);
+  msg("-"+fmt(l.a)+" bekor qilindi.");saveGoal(g);render();
+};
+function ask(q,yes){
+  if(inTg&&tg.showConfirm)tg.showConfirm(q,function(ok){if(ok)yes()});
+  else if(confirm(q))yes();
+}
+$("delBtn").onclick=function(){
+  var g=G();if(!g)return;
+  ask("«"+g.name+"» maqsadini o'chirasizmi?",function(){
+    delKey("g_"+g.id);delete S.goals[g.id];
+    S.ids=S.ids.filter(function(i){return i!==g.id});S.active=S.ids[0]||null;
+    saveIdx();msg("O'chirildi.");render();
+  });
+};
+function openForm(edit){
+  editing=edit;var g=G();
+  $("mt").textContent=edit?"Maqsadni o'zgartirish":"Yangi maqsad";
+  $("fn").value=edit?g.name:"";$("fa").value=edit?g.goal:"";$("fw").value=edit&&g.wk?g.wk:"";$("fd").value=edit?(g.dl||""):"";
+  $("modal").style.display="flex";
+}
+$("editBtn").onclick=function(){if(G())openForm(true)};
+$("firstBtn").onclick=function(){openForm(false)};
+$("fc").onclick=function(){$("modal").style.display="none"};
+$("fs").onclick=function(){
+  var v=amt($("fa").value);if(!v){msg("Maqsad summasini to'g'ri yozing.",1);return}
+  var name=$("fn").value.trim().slice(0,24)||"Maqsad",dl=$("fd").value||"",wk=amt($("fw").value)||0;
+  if(editing&&G()){var g=G();g.name=name;g.goal=v;g.dl=dl;g.wk=wk;saveGoal(g)}
+  else{
+    var id="g"+Date.now().toString(36);
+    var ng={id:id,name:name,goal:v,saved:0,dl:dl,wk:wk,n:0,w:{},history:[]};
+    S.goals[id]=ng;S.ids.push(id);S.active=id;saveGoal(ng);saveIdx();
+  }
+  $("modal").style.display="none";msg("Saqlandi.");render();
+};
+
+function fixW(g){
+  if(!g.w){g.w={};(g.history||[]).forEach(function(h){var k=wk0(h.t);g.w[k]=(g.w[k]||0)+h.a})}
+  if(g.wk===undefined)g.wk=0;return g;
+}
+getMany(["idx","card","pul_yigish_v1"],function(e,v){
+  if(e){canSave=false;msg("Ma'lumotni o'qib bo'lmadi. Sahifani qayta oching.",1);render();return}
+  var c=parse(v.card);S.card=c&&c.b>0?c.b:0;
+  var idx=parse(v.idx);
+  if(idx&&idx.ids&&idx.ids.length){
+    getMany(idx.ids.map(function(i){return "g_"+i}),function(e2,gv){
+      if(e2){canSave=false;msg("Ma'lumotni o'qib bo'lmadi. Sahifani qayta oching.",1);render();return}
+      idx.ids.forEach(function(i){var g=parse(gv["g_"+i]);if(g){S.goals[i]=fixW(g);S.ids.push(i)}});
+      S.active=S.goals[idx.active]?idx.active:S.ids[0]||null;render();
+    });
+    return;
+  }
+  var o=parse(v.pul_yigish_v1);
+  if(o&&o.goal>0){
+    var hs=(o.history||[]).map(function(h){var p=String(h.d||"").split(".");return{a:h.a,t:p.length===3?new Date(p[2],p[1]-1,p[0]).getTime():Date.now()}});
+    var g={id:"g0",name:"Asosiy maqsad",goal:o.goal,saved:o.saved||0,dl:"",wk:0,n:hs.length,history:hs};
+    S.goals.g0=fixW(g);S.ids=["g0"];S.active="g0";saveGoal(g);saveIdx();
+  }
+  render();
+});
 })();
 </script>
 </body>
